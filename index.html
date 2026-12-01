@@ -2075,6 +2075,26 @@ function rdClassify(D){const {w,h,d}=D,cls=new Uint8Array(w*h);let vs=[];for(let
   for(let y=3;y<h-3;y++){const n=cnt[y];if(n<Math.max(20,w*.05))continue;const nb=Math.max(cnt[y-3],cnt[y+3]);if(nb>n*.35)continue;
    for(let yy=y-1;yy<=y+1;yy++){const o=yy*w;for(let x=0;x<w;x++){const c=cls[o+x];if((c===1||c===2)&&cls[o-3*w+x]!==c&&cls[o+3*w+x]!==c)cls[o+x]=0}}}}
  if(D.vl)for(let y=0;y<h;y++){const o=y*w;for(let x=2;x<w-2;x++)if(D.vl[x]){const c=cls[o+x];if(c&&cls[o+x-2]!==c&&cls[o+x+2]!==c)cls[o+x]=0}}
+ /* text in candle colours (the green or red price and change in the chart's header, OHLC values, labels): each character is a
+    small blob, and a line of text is a row of them, about the same height, sitting on one line, close together. Candle bodies
+    are solid rectangles; characters are open shapes with holes and strokes. A row of four or more small, similar, open blobs
+    is text, and its pixels are removed */
+ {const lab=new Int32Array(w*h).fill(-1),B=[],st=[];
+  for(let i=0;i<w*h;i++){const c=cls[i];if((c!==1&&c!==2)||lab[i]>=0)continue;const id=B.length;let x0=w,x1=0,y0=h,y1=0,n=0;lab[i]=id;st.push(i);
+   while(st.length){const j=st.pop(),x=j%w,y=(j-x)/w;n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+    if(x>0&&lab[j-1]<0&&cls[j-1]===c){lab[j-1]=id;st.push(j-1)}if(x<w-1&&lab[j+1]<0&&cls[j+1]===c){lab[j+1]=id;st.push(j+1)}
+    if(y>0&&lab[j-w]<0&&cls[j-w]===c){lab[j-w]=id;st.push(j-w)}if(y<h-1&&lab[j+w]<0&&cls[j+w]===c){lab[j+w]=id;st.push(j+w)}}
+   B.push({x0,x1,y0,y1,n,c,hh:y1-y0+1,ww:x1-x0+1})}
+  const small=B.map((b,i)=>({...b,i})).filter(b=>b.hh>=6&&b.hh<=h*.03&&b.ww<=b.hh*1.6&&b.n>=8);
+  small.sort((a,b)=>a.x0-b.x0);const used=new Set(),kill=new Set();
+  for(const s of small){if(used.has(s.i))continue;const grp=[s];used.add(s.i);let last=s;
+   for(const q of small){if(used.has(q.i)||q.x0<=last.x0)continue;const cy=(last.y0+last.y1)/2,qy=(q.y0+q.y1)/2;
+    if(q.x0-last.x1>Math.max(last.hh,q.hh)*1.2)continue;if(Math.abs(qy-cy)>Math.max(last.hh,q.hh)*.3||q.hh>last.hh*1.6||q.hh<last.hh/1.6)continue;grp.push(q);used.add(q.i);last=q}
+   /* a candle (body and its wick) is one unbroken run of pixels on every row; most characters have rows that cross two
+      strokes (0, 4, 5, 6, 8, 9, %, +): that is the test */
+   const multi=g=>{let m=0;for(let y=g.y0;y<=g.y1;y++){let runs=0,on=false;for(let x=g.x0;x<=g.x1;x++){const v=lab[y*w+x]===g.i;if(v&&!on)runs++;on=v}if(runs>=2)m++}return m/g.hh};
+   if(grp.length>=4){const open=grp.filter(g=>multi(g)>.2).length;if(open>=grp.length*.4)for(const g of grp)kill.add(g.i)}}
+  if(kill.size)for(let i=0;i<w*h;i++){const l=lab[i];if(l>=0&&kill.has(l))cls[i]=0}}
  D.cls=cls;D.dark=dark;return D}
 /* a wick over a coloured background (a session box, a highlight): the pixel stands out from the background on both sides, and those two sides match each other */
 /* follow a wick away from a body (dir -1 up, +1 down). Pixels the colour classes already call wick or this candle's colour count;
@@ -2973,7 +2993,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 </script>
 <script>
 /* app shell: works offline once opened, keeps its own saved progress */
-window.APPV='1796166223';
+window.APPV='1796167351';
 (()=>{let old=null;try{old=localStorage.getItem('rts-ver');localStorage.setItem('rts-ver',APPV)}catch(e){}
  if(old&&old!==APPV)setTimeout(()=>{try{toast('Updated','New version loaded · your progress is kept','',()=>SFX.place())}catch(e){}},1200)})();
 (()=>{const f=document.createElement('p');f.className='appver';const dt=new Date(+APPV*1000);f.textContent='Version '+dt.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});const a=document.querySelector('.app');a&&a.appendChild(f)})();
