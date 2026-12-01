@@ -2286,6 +2286,10 @@ function rdRel(t,pP,pV){const a=pP.d,b=pV.d;if(!(a*b>0))return [pP,pV];const A=M
 /* the ends of the matched candles, once more: within the first and last four, a candle (price or CVD) that floats clear of its
    neighbour by more than a fifth of its window's height, or is a sliver next to normal candles, is something at the chart's
    edge (the border, a price tag, a box edge) and is dropped together with everything beyond it */
+/* a window whose candles have no wicks (CVD is often drawn as plain bars): if wicks were found on only a few of its candles,
+   those few are something else (a grid line, a label, a stripe) and every candle there is read by its body alone */
+function rdNoWicks(L){if(!L||L.length<12)return;const ok=L.filter(g=>g.t!=null&&g.b!=null);if(ok.length<12)return;const ex=g=>Math.max(g.t-g.top,g.bot-g.b),hs=ok.map(g=>g.b-g.t).sort((a,b)=>a-b),hm=Math.max(2,hs[hs.length>>1]);
+ const n=ok.filter(g=>ex(g)>Math.max(2,hm*.15)).length;if(n/ok.length<.1)for(const g of ok){g.top=g.t;g.bot=g.b}}
 function rdTrimPairs(pr,hP,hV){if(!pr||pr.length<12)return pr;const jump=(A,B)=>Math.max(0,A.top-B.bot,B.top-A.bot),hs=pr.map(([p])=>p.bot-p.top).sort((a,b)=>a-b),hm=hs[hs.length>>1];
  const bad=(i,j)=>{const [p,v]=pr[i],[p2,v2]=pr[j];return jump(p,p2)>hP*.2||jump(v,v2)>hV*.2||(p.bot-p.top<=2&&hm>8)};let a=0,b=pr.length;
  for(let i=b-1;i>=b-4;i--)if(bad(i,i-1)){b=i}
@@ -2334,7 +2338,7 @@ async function rdRun(){RD.err=null;RD.out=null;RD.logged=null;
    const gPr=rdPair(gP,gV,D.w,D.w,true),bPr=rdPair(bP,bV,D.w,D.w,true),q=(pr,P)=>pr.length<12||!P.per?0:pr.length/Math.max(pr.length,(P[P.length-1].x-P[0].x)/P.per+1);
    const regOf=C=>{if(!C||C.length<12||!C.per)return 0;let k=0;for(let i=1;i<C.length;i++){const d=C[i].x-C[i-1].x;if(Math.abs(d-C.per)<=C.per*.25)k++}return k/(C.length-1)};RD.reg=[regOf(bP),regOf(bV)];/* blobs when they come out evenly spaced; otherwise the grid, unless the grid lines up far fewer candles in both windows */
    const rb=Math.min(regOf(bP),regOf(bV)),nb=bPr.length,ng=gPr.length;RD.cmp=[ng,nb,+rb.toFixed(2)];const useG=ng>=12&&(nb<12||(rb<.7&&ng>=nb*.8));RD.cP=useG?gP:bP;RD.cV=useG?gV:bV;RD.pairs=rdTrimPairs(useG?gPr:bPr,RD.split,D.h-RD.split);RD.method=useG?'grid':'blob';
-   if(!RD.noHi){const cy0=RD.crop?Math.round(RD.crop.y0*D.h):0,cy1=RD.crop?Math.round(RD.crop.y1*D.h):D.h;rdHiWicks(D,RD.cP,cy0,RD.split);rdHiWicks(D,RD.cV,RD.split,cy1)}}
+   if(!RD.noHi){const cy0=RD.crop?Math.round(RD.crop.y0*D.h):0,cy1=RD.crop?Math.round(RD.crop.y1*D.h):D.h;rdHiWicks(D,RD.cP,cy0,RD.split);rdHiWicks(D,RD.cV,RD.split,cy1)}rdNoWicks(RD.cV)}
   else{const DP=rdClassify(rdData(RD.P,1400)),DV=rdClassify(rdData(RD.V,1400));RD.DP=DP;RD.DV=DV;const pp=rdPrep(DP,0,DP.h),pv=rdPrep(DV,0,DV.h),a=rdPeriod(pp.occ),b=rdPeriod(pv.occ),pa=a.conf>=b.conf?a.per:b.per*DP.w/DV.w;
    const gP=rdGrid(DP,0,DP.h,pa,pp),gV=rdGrid(DV,0,DV.h,pa*DV.w/DP.w,pv),bP=rdCandles(DP,0,DP.h),bV=rdCandles(DV,0,DV.h,bP.per&&bP.per*DV.w/DP.w);
    const gPr=rdPair(gP,gV,DP.w,DV.w,false),bPr=rdPair(bP,bV,DP.w,DV.w,false),q=(pr,P)=>pr.length<12||!P.per?0:pr.length/Math.max(pr.length,(P[P.length-1].x-P[0].x)/P.per+1);
@@ -2969,7 +2973,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 </script>
 <script>
 /* app shell: works offline once opened, keeps its own saved progress */
-window.APPV='1796165241';
+window.APPV='1796166223';
 (()=>{let old=null;try{old=localStorage.getItem('rts-ver');localStorage.setItem('rts-ver',APPV)}catch(e){}
  if(old&&old!==APPV)setTimeout(()=>{try{toast('Updated','New version loaded · your progress is kept','',()=>SFX.place())}catch(e){}},1200)})();
 (()=>{const f=document.createElement('p');f.className='appver';const dt=new Date(+APPV*1000);f.textContent='Version '+dt.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});const a=document.querySelector('.app');a&&a.appendChild(f)})();
